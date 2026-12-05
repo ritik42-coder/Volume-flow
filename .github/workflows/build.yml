@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -40,14 +43,24 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build APKs
+      - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug assembleRelease --stacktrace --no-daemon
+        run: gradle assembleRelease -Pvc=${{ github.run_number }} --stacktrace --no-daemon
 
-      - name: Upload APKs
+      - name: Rename APK
+        run: cp "$PROJECT_DIR"/app/build/outputs/apk/release/*.apk "VolumeFlow-v1.${{ github.run_number }}.apk"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: VolumeFlow-APK
-          path: |
-            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
-            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+          path: VolumeFlow-v1.${{ github.run_number }}.apk
+
+      - name: Publish release (used by in-app auto update)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: VolumeFlow 1.${{ github.run_number }}
+          body: Automatic build ${{ github.run_number }} from commit ${{ github.sha }}
+          files: VolumeFlow-v1.${{ github.run_number }}.apk
+          make_latest: true
